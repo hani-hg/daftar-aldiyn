@@ -1,0 +1,7 @@
+rules_version='2';
+service cloud.firestore{match /databases/{d}/documents{
+function admin(){return request.auth!=null&&request.auth.token.email=='ADMIN_EMAIL';}
+match /shops/{u}{allow read,write:if request.auth!=null&&(request.auth.uid==u||admin());}
+match /tutorials/{t}{allow read:if request.auth!=null;allow write:if admin();}
+match /messages/{m}{allow create:if request.auth!=null&&request.resource.data.uid==request.auth.uid;allow read:if request.auth!=null&&(resource.data.uid==request.auth.uid||admin());allow write:if admin();}
+}}

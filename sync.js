@@ -1,0 +1,12 @@
+const ld=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-'+u+'-compat.js';s.onload=r;s.onerror=j;document.head.appendChild(s)});
+let U,T=[],M=[],db,au,tm;
+ld('app').then(()=>ld('auth')).then(()=>ld('firestore')).then(()=>{firebase.initializeApp(FB);au=firebase.auth();db=firebase.firestore();au.onAuthStateChanged(u=>{U=u;if(u){listen();syncPush()}V=='help'&&render()})}).catch(()=>{});
+function listen(){db.collection('tutorials').orderBy('ts','desc').onSnapshot(s=>{T=s.docs.map(d=>d.data());V=='help'&&render()});db.collection('messages').where('uid','==',U.uid).onSnapshot(s=>{M=s.docs.map(d=>d.data()).sort((a,b)=>a.ts-b.ts);V=='help'&&render()})}
+function syncPush(){if(!U||!navigator.onLine||(!S.cust.length&&!S.tx.length))return;clearTimeout(tm);tm=setTimeout(()=>db.collection('shops').doc(U.uid).set({name:S.shop.name,phone:S.shop.phone,data:JSON.stringify(S),ts:Date.now()}).catch(()=>{}),2000)}
+addEventListener('online',()=>syncPush());
+const lg=r=>{const a=$('#em').value,b=$('#pw').value;(r?au.createUserWithEmailAndPassword(a,b):au.signInWithEmailAndPassword(a,b)).catch(()=>alert('تعذر الدخول. تحقق من البيانات والاتصال'))},
+snd=()=>{const t=$('#tx').value.trim();t&&db.collection('messages').add({uid:U.uid,shop:S.shop.name,from:'shop',text:t,ts:Date.now()})},
+pull=async()=>{const d=await db.collection('shops').doc(U.uid).get();if(!d.exists)return alert('لا توجد نسخة في السحابة');if(confirm('استبدال بيانات هذا الجوال بنسخة السحابة؟')){S=JSON.parse(d.data().data);localStorage.setItem(K,JSON.stringify(S));go('home')}};
+function helpHTML(){if(!window.firebase||!au)return'<div class=card>جارٍ الاتصال... يلزم إنترنت.</div>';
+if(!U)return`<div class=card><h3>سجّل الدخول لتفعيل النسخة السحابية والمساعدة</h3><input id=em type=email placeholder="البريد الإلكتروني"><input id=pw type=password placeholder="كلمة السر (6 أحرف فأكثر)"><button class=b onclick="lg(0)">دخول</button><button class="b ok" onclick="lg(1)">حساب جديد</button></div>`;
+return`<div class=card><small>${e(U.email)}</small><button class="b g" onclick="pull()">☁️ استرجاع من السحابة</button><button class="b g" onclick="au.signOut()">خروج</button></div><h3>شروحات الاستخدام</h3>${T.map(t=>`<div class=card><b>${e(t.title)}</b><img src="${e(t.img)}" style="width:100%"></div>`).join('')||'<p>لا شروحات بعد</p>'}<h3>تواصل مع الإدارة</h3>${M.map(m=>`<p class="${m.from}">${e(m.text)}</p>`).join('')}<textarea id=tx rows=3 placeholder="اكتب رسالتك"></textarea><button class=b onclick="snd()">إرسال</button>`}
