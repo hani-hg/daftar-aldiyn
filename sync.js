@@ -1,6 +1,6 @@
 const ld=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-'+u+'-compat.js';s.onload=r;s.onerror=j;document.head.appendChild(s)});
 let U,T=[],M=[],db,au,tm;
-ld('app').then(()=>ld('auth')).then(()=>ld('firestore')).then(()=>{firebase.initializeApp(FB);au=firebase.auth();db=firebase.firestore();au.onAuthStateChanged(u=>{U=u;if(u){listen();syncPush()}V=='help'&&render()})}).catch(()=>{});
+ld('app').then(()=>ld('auth')).then(()=>ld('firestore')).then(()=>{firebase.initializeApp(FB);au=firebase.auth();db=firebase.firestore();db.collection('config').doc('ad').onSnapshot(d=>{const u=d.exists?d.data().img||'':'';window.ADU=u;localStorage.ad=u;V=='home'&&render()},()=>{});au.onAuthStateChanged(u=>{U=u;if(u){listen();syncPush()}V=='help'&&render()})}).catch(()=>{});
 function listen(){db.collection('tutorials').orderBy('ts','desc').onSnapshot(s=>{T=s.docs.map(d=>d.data());V=='help'&&render()});db.collection('messages').where('uid','==',U.uid).onSnapshot(s=>{M=s.docs.map(d=>d.data()).sort((a,b)=>a.ts-b.ts);V=='help'&&render()})}
 function syncPush(){if(!U||!navigator.onLine||(!S.cust.length&&!S.tx.length))return;clearTimeout(tm);tm=setTimeout(()=>db.collection('shops').doc(U.uid).set({name:S.shop.name,phone:S.shop.phone,data:JSON.stringify(S),ts:Date.now()}).catch(()=>{}),2000)}
 addEventListener('online',()=>syncPush());
