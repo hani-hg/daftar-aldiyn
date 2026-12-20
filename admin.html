@@ -1,4 +1,79 @@
-<!doctype html><html lang=ar dir=rtl><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>لوحة الإدارة</title><link rel=stylesheet href=style.css></head><body><div id=app>
-<div id=in class=card hidden><h3>دخول الإدارة</h3><input id=em type=email placeholder="البريد"><input id=pw type=password placeholder="كلمة السر"><button class=b onclick="au.signInWithEmailAndPassword($('#em').value,$('#pw').value).catch(()=>alert('فشل الدخول'))">دخول</button></div>
-<div id=pn hidden><header><h1>لوحة الإدارة</h1></header><h2>المحلات والاشتراكات</h2><div id=sh></div><h2>بيانات التواصل العامة</h2><div class=card><label>رقم واتساب الدولي (أرقام فقط، مع رمز الدولة)</label><input id=support-wa inputmode=tel placeholder="مثال: 9639…"><label>تيليجرام (اسم المستخدم @name أو رابط t.me)</label><input id=support-tg placeholder="@username أو https://t.me/username"><button class=b onclick="saveSupportContacts()">حفظ بيانات التواصل</button></div><h2>رسائل أصحاب المحلات</h2><div id=ms></div><h2>شريط الإعلانات المتحرك (صور فقط)</h2><div class=card><input id=af type=file accept=image/*><button class=b onclick="setAd()">إضافة صورة للشريط</button></div><div id=ap></div><h2>شروحات الاستخدام</h2><div class=card><input id=tt placeholder="عنوان الشرح"><input id=tf type=file accept=image/*><button class=b onclick="addT()">رفع شرح</button></div><div id=tl></div><button class="b g" onclick="au.signOut()">خروج</button></div></div>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src=firebase-config.js></script><script src=admin.js></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>لوحة الإدارة | دفتر الديون</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin-body">
+  <main id="admin-app">
+    <section id="in" class="card admin-login" hidden>
+      <span class="eyebrow">دفتر الديون</span>
+      <h2>دخول الإدارة</h2>
+      <p class="admin-kicker">سجّل الدخول للوصول إلى لوحة إدارة التطبيق.</p>
+      <label for="em">البريد الإلكتروني</label>
+      <input id="em" type="email" autocomplete="username" placeholder="admin@example.com">
+      <label for="pw">كلمة المرور</label>
+      <input id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+      <button class="b" onclick="au.signInWithEmailAndPassword($('#em').value,$('#pw').value).catch(()=>alert('فشل الدخول'))">تسجيل الدخول</button>
+    </section>
+    <div id="pn" hidden>
+      <header class="admin-header">
+        <div><span class="admin-kicker">إدارة النظام</span><h1>لوحة الإدارة</h1></div>
+        <button class="b g sm" onclick="au.signOut()">تسجيل الخروج</button>
+      </header>
+
+      <section class="admin-section" aria-labelledby="shops-title">
+        <h2 class="admin-section-title" id="shops-title"><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18l-1.5-6h-15zM5 10v10h14V10M9 20v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg></span>المحلات والاشتراكات</h2>
+        <div id="sh" class="admin-list"></div>
+        <h3>بيانات التواصل العامة</h3>
+        <div class="card admin-card">
+          <p class="admin-kicker">تظهر هذه البيانات في صفحة المساعدة لجميع المستخدمين.</p>
+          <label for="support-wa">رقم واتساب الدولي (مع رمز الدولة)</label>
+          <input id="support-wa" inputmode="tel" placeholder="مثال: 9639…">
+          <label for="support-tg">تيليجرام (@اسم المستخدم أو رابط t.me)</label>
+          <input id="support-tg" placeholder="@username أو https://t.me/username">
+          <button class="b" onclick="saveSupportContacts()">حفظ بيانات التواصل</button>
+        </div>
+      </section>
+
+      <section class="admin-section" aria-labelledby="messages-title">
+        <div class="admin-toolbar"><h2 class="admin-section-title" id="messages-title"><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H9l-5 4zM8 9h8M8 13h5"/></svg></span>رسائل أصحاب المحلات</h2><small>الرسائل والردود</small></div>
+        <div id="ms" class="admin-list"></div>
+      </section>
+
+      <section class="admin-section" aria-labelledby="ads-title">
+        <h2 class="admin-section-title" id="ads-title"><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5-5L5 19"/></svg></span>شريط الإعلانات</h2>
+        <div class="card admin-card">
+          <p class="admin-kicker">أضف صورة تظهر في الصفحة الرئيسية للتطبيق.</p>
+          <input id="af" type="file" accept="image/*" aria-label="اختر صورة الإعلان">
+          <button class="b" onclick="setAd()">إضافة إعلان</button>
+        </div>
+        <div id="ap" class="admin-list"></div>
+      </section>
+
+      <section class="admin-section" aria-labelledby="tutorials-title">
+        <h2 class="admin-section-title" id="tutorials-title"><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22zM4 5.5v14A2.5 2.5 0 0 1 6.5 17H20M8 7h8M8 11h6"/></svg></span>شروحات الاستخدام</h2>
+        <div class="card admin-card">
+          <p class="admin-kicker">أضف شرحاً مصوراً يظهر في قسم المساعدة العام.</p>
+          <label for="tt">عنوان الشرح</label>
+          <input id="tt" placeholder="مثال: إضافة زبون جديد">
+          <label for="tf">صورة الشرح</label>
+          <input id="tf" type="file" accept="image/*">
+          <button class="b" onclick="addT()">رفع الشرح</button>
+        </div>
+        <div id="tl" class="admin-list"></div>
+      </section>
+    </div>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
