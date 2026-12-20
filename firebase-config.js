@@ -6,3 +6,8 @@ const firebaseConfig = {
   messagingSenderId: "970576246895",
   appId: "1:970576246895:web:7a620c1449a2bf68dbb59a"
 };
+
+const cloudinaryConfig = {
+  cloudName: "dzjy5tubx",
+  uploadPreset: "daftar_unsigned"
+};
