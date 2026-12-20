@@ -1,9 +1,10 @@
 const ld=u=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-'+u+'-compat.js';s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل مكتبة Firebase: '+u));document.head.appendChild(s)});
-let U=null,T=[],M=[],db,au,tm;
-let PHONE_CONFIRMATION=null,PHONE_RECAPTCHA=null,PHONE_NUMBER_INPUT='',AUTH_METHOD='phone',AUTH_FLOW='login',PROFILE_EDIT=false,PROFILE_INITIAL={};
+let U=null,T=[],M=[],db,au,tm,SUPPORT={whatsapp:'',telegram:''};
+let PHONE_CONFIRMATION=null,PHONE_RECAPTCHA=null,PHONE_NUMBER_INPUT='',AUTH_METHOD='email',AUTH_FLOW='login',PROFILE_EDIT=false,PROFILE_INITIAL={};
 let REMEMBER_LOGIN=localStorage.getItem('rememberLogin')!=='false';
-let AUTH_INIT_ERROR='',AUTH_MESSAGE='',PROFILE_ERROR='',TUTORIAL_ERROR='',MESSAGE_ERROR='',HELP_LOADING=false;
-let ACTIVE_LISTENER_UID=null,USER_LISTENERS=[];
+let AUTH_INIT_ERROR='',AUTH_MESSAGE='',PROFILE_ERROR='',TUTORIAL_ERROR='',MESSAGE_ERROR='',SUPPORT_ERROR='',HELP_LOADING=false;
+const YEAR_MS=365*24*60*60*1000;let TRIAL_STARTED_AT=0,SUBSCRIPTION_UNTIL=0,SYNC_STATUS='local',SYNC_REFRESH_TIMER=null;
+let ACTIVE_LISTENER_UID=null,USER_LISTENERS=[],PUBLIC_LISTENERS=[];
 
 async function initFirebase(){
   try{
@@ -15,9 +16,20 @@ async function initFirebase(){
       const a=s.docs.map(d=>d.data().img).filter(Boolean);
       window.ADS=a;localStorage.ads=JSON.stringify(a);V==='home'&&render();
     },err=>console.error('تعذر تحميل الإعلانات:',err));
+    listenPublicData();
     au.onAuthStateChanged(handleAuthState,err=>{AUTH_MESSAGE=authMessageFor(err);console.error('Auth state error:',err);if(V==='account'||V==='help')render()});
     au.getRedirectResult().catch(err=>{authError(err)});
   }catch(err){AUTH_INIT_ERROR='تعذر تهيئة Firebase. تحقق من اتصال الإنترنت وإعدادات المشروع.';console.error('Firebase init error:',err);if(V==='account'||V==='help')render()}
+}
+function listenPublicData(){
+  HELP_LOADING=true;
+  PUBLIC_LISTENERS.push(db.collection('tutorials').onSnapshot(s=>{
+    T=s.docs.map(d=>d.data()).sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
+    TUTORIAL_ERROR='';HELP_LOADING=false;if(V==='help')render();
+  },err=>{TUTORIAL_ERROR=firestoreMessage(err);HELP_LOADING=false;console.error('Public tutorial read failed:',err);if(V==='help')render()}));
+  PUBLIC_LISTENERS.push(db.collection('settings').doc('public').onSnapshot(s=>{
+    SUPPORT=s.exists?(s.data().support||{}):{whatsapp:'',telegram:''};SUPPORT_ERROR='';if(V==='help'||V==='account')render();
+  },err=>{SUPPORT_ERROR=firestoreMessage(err);console.error('Public support settings read failed:',err);if(V==='help')render()}));
 }
 initFirebase();
 
@@ -28,13 +40,24 @@ function firestoreMessage(err){
   return 'تعذر تحميل بيانات Firestore ('+(code||'خطأ غير معروف')+').';
 }
 function stopUserListeners(){USER_LISTENERS.forEach(fn=>{try{fn()}catch{}});USER_LISTENERS=[];ACTIVE_LISTENER_UID=null;}
+function timestampMillis(value){if(!value)return 0;if(typeof value.toMillis==='function')return value.toMillis();if(value instanceof Date)return value.getTime();const n=Number(value);return Number.isFinite(n)?n:0}
+function refreshSyncStatus(){const now=Date.now();SYNC_STATUS=SUBSCRIPTION_UNTIL>now?'paid':TRIAL_STARTED_AT&&now<TRIAL_STARTED_AT+YEAR_MS?'trial':TRIAL_STARTED_AT?'expired':'unavailable'}
+function scheduleSyncRefresh(){clearTimeout(SYNC_REFRESH_TIMER);refreshSyncStatus();const end=SYNC_STATUS==='paid'?SUBSCRIPTION_UNTIL:SYNC_STATUS==='trial'?TRIAL_STARTED_AT+YEAR_MS:0,delay=end-Date.now();if(delay>0)SYNC_REFRESH_TIMER=setTimeout(()=>{refreshSyncStatus();if(V==='account'||V==='shop')render();scheduleSyncRefresh()},Math.min(delay+50,2147483000))}
+function hasCloudAccess(){refreshSyncStatus();return SYNC_STATUS==='paid'||SYNC_STATUS==='trial'}
+window.hasCloudAccess=hasCloudAccess;
+function syncAccessLabel(){refreshSyncStatus();if(SYNC_STATUS==='trial')return `مزامنة سحابية مجانية حتى ${new Date(TRIAL_STARTED_AT+YEAR_MS).toLocaleDateString('ar')}`;if(SYNC_STATUS==='paid')return `الاشتراك المدفوع فعال حتى ${new Date(SUBSCRIPTION_UNTIL).toLocaleDateString('ar')}`;if(SYNC_STATUS==='expired')return 'انتهت السنة المجانية؛ بياناتك وميزات التطبيق المحلية تبقى متاحة.';return 'المزامنة السحابية غير متاحة حالياً؛ يمكنك متابعة الاستخدام محلياً.'}
 async function handleAuthState(user){
-  U=user;PROFILE_ERROR='';TUTORIAL_ERROR='';MESSAGE_ERROR='';
-  if(!user){stopUserListeners();T=[];M=[];HELP_LOADING=false;if(V==='help'||V==='account')render();return}
+  U=user;PROFILE_ERROR='';MESSAGE_ERROR='';
+  if(!user){stopUserListeners();M=[];TRIAL_STARTED_AT=0;SUBSCRIPTION_UNTIL=0;SYNC_STATUS='local';clearTimeout(SYNC_REFRESH_TIMER);PROFILE_EDIT=false;if(V==='help'||V==='account')render();return}
   listen(user.uid);
   if(V==='help'||V==='account')render();
   try{
-    const snap=await db.collection('shops').doc(user.uid).get(),p=snap.exists?snap.data():{};
+    const ref=db.collection('shops').doc(user.uid);let snap=await ref.get();let p=snap.exists?snap.data():{};
+    if(!p.trialStartedAt){
+      await ref.set({trialStartedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      snap=await ref.get();p=snap.exists?snap.data():{};
+    }
+    TRIAL_STARTED_AT=timestampMillis(p.trialStartedAt);SUBSCRIPTION_UNTIL=timestampMillis(p.subscriptionUntil);scheduleSyncRefresh();
     PROFILE_INITIAL={name:p.name||(S.shop.name==='دفتر الديون'?'':S.shop.name)||'',address:p.address||S.shop.address||'',phone:p.phone||user.phoneNumber||S.shop.phone||''};
     if(!p.name||!p.address||!p.phone){PROFILE_EDIT=true;V='account';render();return}
     PROFILE_EDIT=false;
@@ -42,25 +65,23 @@ async function handleAuthState(user){
     if(!S.shop.address&&p.address)S.shop.address=p.address;
     if(!S.shop.phone&&p.phone)S.shop.phone=p.phone;
     if(V==='account')V='home';
-    if(V==='help'||V==='account')render();
-  }catch(err){PROFILE_ERROR=firestoreMessage(err);console.error('Shop profile read failed (help listeners remain active):',err);if(V==='help'||V==='account')render()}
+    if(V==='help'||V==='account'||V==='home')render();
+    if(hasCloudAccess())syncPush();
+  }catch(err){PROFILE_ERROR=firestoreMessage(err);SYNC_STATUS='unavailable';console.error('Shop profile/trial read failed; local features remain enabled:',err);if(V==='help'||V==='account')render()}
 }
 function listen(uid=U?.uid){
   if(!uid||!db||ACTIVE_LISTENER_UID===uid)return;
-  stopUserListeners();ACTIVE_LISTENER_UID=uid;HELP_LOADING=true;
-  USER_LISTENERS.push(db.collection('tutorials').onSnapshot(s=>{
-    T=s.docs.map(d=>d.data()).sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
-    TUTORIAL_ERROR='';HELP_LOADING=false;if(V==='help')render();
-  },err=>{TUTORIAL_ERROR=firestoreMessage(err);HELP_LOADING=false;console.error('Tutorial read failed:',err);if(V==='help')render()}));
+  stopUserListeners();ACTIVE_LISTENER_UID=uid;
+  USER_LISTENERS.push(db.collection('shops').doc(uid).onSnapshot(s=>{if(!s.exists)return;const p=s.data(),before=SYNC_STATUS;TRIAL_STARTED_AT=timestampMillis(p.trialStartedAt);SUBSCRIPTION_UNTIL=timestampMillis(p.subscriptionUntil);scheduleSyncRefresh();if((V==='account'||V==='shop')&&before!==SYNC_STATUS)render()},err=>{PROFILE_ERROR=firestoreMessage(err);console.error('Shop profile listener failed:',err);if(V==='account'||V==='shop')render()}));
   USER_LISTENERS.push(db.collection('messages').where('uid','==',uid).onSnapshot(s=>{
     M=s.docs.map(d=>d.data()).sort((a,b)=>(Number(a.ts)||0)-(Number(b.ts)||0));
     MESSAGE_ERROR='';if(V==='help')render();
   },err=>{MESSAGE_ERROR=firestoreMessage(err);console.error('Message read failed:',err);if(V==='help')render()}));
 }
 function syncPush(){
-  if(!U||!db||!navigator.onLine)return;
+  if(!U||!db||!navigator.onLine||!hasCloudAccess())return;
   clearTimeout(tm);
-  tm=setTimeout(()=>db.collection('shops').doc(U.uid).set({name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||'',data:JSON.stringify(S),ts:Date.now()},{merge:true}).catch(err=>console.error('تعذر حفظ النسخة السحابية:',err)),1200);
+  tm=setTimeout(()=>{if(!hasCloudAccess())return;db.collection('shops').doc(U.uid).set({name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||'',data:JSON.stringify(S),ts:Date.now()},{merge:true}).catch(err=>console.error('تعذر حفظ النسخة السحابية:',err))},1200);
 }
 window.syncPush=syncPush;
 addEventListener('online',()=>syncPush());
@@ -126,24 +147,22 @@ async function googleAuth(){
 }
 function authHTML(){
   if(!au)return `<div class=card>${e(AUTH_INIT_ERROR||'جارٍ الاتصال بخدمة الحسابات. تحقق من اتصال الإنترنت.')}</div>`;
-  if(U&&!PROFILE_EDIT)return `<h2>الحساب</h2><div class=card><p>تم تسجيل الدخول: <b>${e(U.email||U.phoneNumber||'حساب Google')}</b></p>${PROFILE_ERROR?`<p class=red role=alert>${e(PROFILE_ERROR)}</p>`:''}<button class="b g" onclick="PROFILE_EDIT=true;PROFILE_INITIAL={name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||U.phoneNumber||''};render()">تعديل بيانات المحل</button><button class="b g" onclick="cloudBackup()">حفظ نسخة احتياطية في السحابة</button><button class="b g" onclick="pull()">استرجاع من السحابة</button><button class=b onclick="au.signOut()">تسجيل الخروج</button></div>`;
-  if(U&&PROFILE_EDIT)return `<h2>${PROFILE_INITIAL.name?'بيانات المحل':'إكمال إنشاء الحساب'}</h2><p>أدخل بيانات المحل لحفظها مع حسابك.</p><div class=card><label>اسم البقالة</label><input id=shop-name required value="${e(PROFILE_INITIAL.name)}" placeholder="اسم البقالة"><label>العنوان</label><input id=shop-address required value="${e(PROFILE_INITIAL.address)}" placeholder="المدينة والحي أو العنوان"><label>رقم الهاتف</label><input id=shop-phone type=tel required value="${e(PROFILE_INITIAL.phone)}" placeholder="+963…"><button class=b onclick="saveProfile()">حفظ ومتابعة</button><button class="b g" onclick="au.signOut()">إلغاء وتسجيل الخروج</button></div>`;
+  if(U&&PROFILE_EDIT)return `<div class=card><b>حالة الحساب: مسجل</b><p>${e(syncAccessLabel())}</p><button class="b g" onclick="requestPaidActivation()">تفعيل الاشتراك المدفوع</button><button class="b g" onclick="go('help')">مراسلة الإدارة</button></div><h2>${PROFILE_INITIAL.name?'بيانات المحل':'إكمال بيانات المحل'}</h2><p>أدخل اسم المحل والعنوان ورقم الهاتف. يمكنك استخدام التطبيق محلياً حتى دون إكمال تسجيل الحساب.</p><div class=card><label>اسم البقالة</label><input id=shop-name required value="${e(PROFILE_INITIAL.name)}" placeholder="اسم البقالة"><label>العنوان</label><input id=shop-address required value="${e(PROFILE_INITIAL.address)}" placeholder="المدينة والحي أو العنوان"><label>رقم الهاتف</label><input id=shop-phone type=tel required value="${e(PROFILE_INITIAL.phone)}" placeholder="+963…"><button class=b onclick="saveProfile()">حفظ ومتابعة المزامنة</button><button class="b g" onclick="au.signOut()">إلغاء وتسجيل الخروج</button></div>`;
+  if(U)return `<h2>حسابي</h2><div class=card><b>حالة الحساب: مسجل</b><p>${e(U.email||'حساب Google')}</p><p>${e(syncAccessLabel())}</p>${PROFILE_ERROR?`<p class=red role=alert>${e(PROFILE_ERROR)}</p>`:''}</div>${PROFILE_EDIT?'':`<div class=card><p>بيانات المحل: ${e(S.shop.name||'')}${S.shop.address?'، '+e(S.shop.address):''}</p><button class="b g" onclick="PROFILE_EDIT=true;PROFILE_INITIAL={name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||''};render()">تعديل بيانات المحل</button>${hasCloudAccess()?'<button class="b g" onclick="cloudBackup()">حفظ نسخة احتياطية في السحابة</button><button class="b g" onclick="pull()">استرجاع من السحابة</button>':''}<button class=b onclick="requestPaidActivation()">تفعيل الاشتراك المدفوع</button><button class="b g" onclick="go('help')">مراسلة الإدارة</button><button class="b g" onclick="au.signOut()">تسجيل الخروج</button></div>`}`;
   const remembered=e(localStorage.getItem(AUTH_METHOD==='phone'?'loginPhone':'loginEmail')||localStorage.getItem('loginIdentifier')||'');
-  return `<h2>تسجيل الدخول / إنشاء حساب</h2><div class="row wr"><button class="b ${AUTH_METHOD==='phone'?'':'g'} sm" onclick="setAuthMethod('phone')">رقم الهاتف</button><button class="b ${AUTH_METHOD==='email'?'':'g'} sm" onclick="setAuthMethod('email')">البريد الإلكتروني</button><button class="b g sm" onclick="googleAuth()">Google</button></div><div class=card id=auth-form>${AUTH_METHOD==='phone'?`
-    <label>رقم الهاتف بصيغة دولية</label><input id=phone-number type=tel inputmode=tel autocomplete=tel placeholder="+963…" value="${e(PHONE_NUMBER_INPUT||remembered)}">
-    ${PHONE_CONFIRMATION?'<label>رمز التحقق الذي وصلك برسالة SMS</label><input id=otp-code inputmode=numeric autocomplete=one-time-code>':''}
-    <label><input id=remember type=checkbox ${REMEMBER_LOGIN?'checked':''} onchange="setRemember(this.checked)"> تذكرني على هذا الجهاز</label><div id=recaptcha-container></div><button class=b onclick="${PHONE_CONFIRMATION?'verifyPhoneOtp()':'startPhoneOtp()'}">${PHONE_CONFIRMATION?'تحقق وتسجيل الدخول':'إرسال رمز التحقق'}</button>
-    `:`
-    <div class="row wr"><button class="b ${AUTH_FLOW==='login'?'':'g'} sm" onclick="setAuthFlow('login')">دخول</button><button class="b ${AUTH_FLOW==='signup'?'':'g'} sm" onclick="setAuthFlow('signup')">إنشاء حساب</button></div>
-    <label>البريد الإلكتروني</label><input id=login-id type=email autocomplete=email value="${remembered}"><label>كلمة المرور</label><input id=password type=password autocomplete="${AUTH_FLOW==='signup'?'new-password':'current-password'}"><label><input type=checkbox onchange="showPassword('password',this)"> إظهار كلمة المرور</label><label><input id=remember type=checkbox ${REMEMBER_LOGIN?'checked':''} onchange="setRemember(this.checked)"> تذكرني على هذا الجهاز</label><button class=b onclick="emailAuth()">${AUTH_FLOW==='signup'?'إنشاء حساب بالبريد':'تسجيل الدخول بالبريد'}</button>
-    `}<p id=auth-error class=red role=alert>${e(AUTH_MESSAGE)}</p></div><p class=card>بتسجيل الدخول على جهازك تختار حفظ الجلسة محلياً أو إنهاءها عند إغلاق المتصفح.</p>`;
+  return `<h2>حسابي</h2><div class=card><b>حالة الحساب: محلي</b><p>الزبائن والديون والتسديدات والتقارير والنسخ الاحتياطية المحلية تعمل دون تسجيل دخول.</p><p>سجّل بالبريد أو Google للحصول على سنة مجانية من المزامنة السحابية.</p><button class="b g" onclick="go('help')">تفعيل الاشتراك المدفوع / التواصل مع الإدارة</button></div><div class=card><div class="row wr"><button class="b g sm" disabled title="تسجيل الهاتف غير متاح لأرقام سوريا حالياً">رقم الهاتف (غير متاح)</button><button class="b ${AUTH_METHOD==='email'?'':'g'} sm" onclick="setAuthMethod('email')">البريد الإلكتروني</button><button class="b g sm" onclick="googleAuth()">Google</button></div><p class=red>تسجيل الدخول برقم الهاتف غير متاح حالياً بسبب قيود إرسال رسائل التحقق إلى سوريا. استخدم البريد الإلكتروني أو Google.</p><div class="row wr"><button class="b ${AUTH_FLOW==='login'?'':'g'} sm" onclick="setAuthFlow('login')">دخول</button><button class="b ${AUTH_FLOW==='signup'?'':'g'} sm" onclick="setAuthFlow('signup')">إنشاء حساب</button></div><label>البريد الإلكتروني</label><input id=login-id type=email autocomplete=email value="${remembered}"><label>كلمة المرور</label><input id=password type=password autocomplete="${AUTH_FLOW==='signup'?'new-password':'current-password'}"><label><input type=checkbox onchange="showPassword('password',this)"> إظهار كلمة المرور</label><label><input id=remember type=checkbox ${REMEMBER_LOGIN?'checked':''} onchange="setRemember(this.checked)"> تذكرني على هذا الجهاز</label><button class=b onclick="emailAuth()">${AUTH_FLOW==='signup'?'إنشاء حساب بالبريد':'تسجيل الدخول بالبريد'}</button><p id=auth-error class=red role=alert>${e(AUTH_MESSAGE)}</p></div>`;
+}
+function cloudActionsHTML(){
+  if(!U)return '<div class=card>هذه النسخة محلية. سجّل الدخول بالبريد أو Google للحصول على سنة مجانية من المزامنة؛ النسخ الاحتياطية المحلية تعمل دائماً.</div>';
+  if(!hasCloudAccess())return `<div class=card>${e(syncAccessLabel())}<button class=b onclick="requestPaidActivation()">تفعيل الاشتراك المدفوع</button></div>`;
+  return `<div class=card><p>${e(syncAccessLabel())}</p><button class="b g" onclick="cloudBackup()">حفظ نسخة في Firebase</button><button class="b g" onclick="pull()">استرجاع من Firebase</button></div>`;
 }
 async function saveProfile(){
   if(!U)return;
   const name=$('#shop-name').value.trim(),address=$('#shop-address').value.trim(),phone=$('#shop-phone').value.trim();
   if(!name||!address||!phone){alert('أكمل اسم البقالة والعنوان ورقم الهاتف.');return}
   S.shop={...S.shop,name,address,phone};localStorage.setItem(K,JSON.stringify(S));PROFILE_EDIT=false;PROFILE_INITIAL={name,address,phone};
-  try{await db.collection('shops').doc(U.uid).set({name,address,phone,ts:Date.now()},{merge:true});listen();V='home';render()}
+  try{await db.collection('shops').doc(U.uid).set({name,address,phone,ts:Date.now()},{merge:true});listen();V='home';render();if(hasCloudAccess())syncPush()}
   catch(err){PROFILE_EDIT=true;render();alert('تعذر حفظ بيانات المحل في Firebase. تحقق من قواعد Firestore والاتصال.');console.error(err)}
 }
 function downloadBackupFile(){return new File([JSON.stringify(S,null,2)],'daftar-'+new Date().toISOString().slice(0,10)+'.json',{type:'application/json'})}
@@ -154,14 +173,15 @@ async function shareBackup(target){
   alert(`تم تنزيل ملف النسخة. افتح تطبيق ${target} وأرفق ملف JSON يدوياً. لاستعادته لاحقاً اختر «استرجاع من ملف».`);
 }
 async function cloudBackup(){
-  if(!U||!db)return alert('سجّل الدخول أولاً لحفظ النسخة في السحابة.');
+  if(!U||!db)return alert('سجّل الدخول بالبريد أو Google لتفعيل المزامنة السحابية.');
+  if(!hasCloudAccess())return alert('انتهت السنة المجانية. يمكنك متابعة كل الميزات محلياً أو طلب تفعيل الاشتراك.');
   try{await db.collection('shops').doc(U.uid).set({name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||'',data:JSON.stringify(S),ts:Date.now()},{merge:true});alert('تم حفظ النسخة الاحتياطية في Firebase.')}
   catch(err){alert('تعذر حفظ النسخة السحابية. تحقق من الاتصال وقواعد Firestore.');console.error(err)}
 }
 async function pull(){
-  if(!U||!db)return alert('سجّل الدخول أولاً.');
+  if(!U||!db)return alert('سجّل الدخول أولاً.');if(!hasCloudAccess())return alert('المزامنة السحابية منتهية؛ يمكنك متابعة الاستخدام المحلي أو طلب تفعيل الاشتراك.');
   try{const snap=await db.collection('shops').doc(U.uid).get();if(!snap.exists||!snap.data().data)return alert('لا توجد نسخة سحابية لهذا الحساب.');
-    if(!confirm('سيتم استبدال بيانات هذا الجهاز بنسخة Firebase. هل تريد المتابعة؟'))return;
+    if(!confirm('سيتم استبدال البيانات الحالية على هذا الجهاز بنسخة Firebase. هل تريد المتابعة؟'))return;
     const d=JSON.parse(snap.data().data);if(!d.cust||!d.tx)throw new Error('نسخة غير صالحة');S=d;
     S.shop={...S.shop,name:snap.data().name||S.shop.name,address:snap.data().address||S.shop.address||'',phone:snap.data().phone||S.shop.phone||''};
     S.tx.forEach((t,i)=>{if(!t.i)t.i='o'+i});localStorage.setItem(K,JSON.stringify(S));render();
@@ -169,15 +189,23 @@ async function pull(){
 }
 function snd(){const t=$('#tx')?.value.trim();if(!t||!U)return;db.collection('messages').add({uid:U.uid,shop:S.shop.name,from:'shop',text:t,ts:Date.now()}).then(()=>{$('#tx').value='';alert('تم إرسال رسالتك إلى الإدارة.')}).catch(err=>{alert('تعذر إرسال الرسالة.');console.error(err)})}
 async function requestPaidActivation(){
-  const t=$('#paid-request')?.value.trim();if(!t)return alert('اكتب اسم الخدمة التي تريد تفعيلها.');
-  try{await db.collection('messages').add({uid:U.uid,shop:S.shop.name,from:'shop',text:'طلب تفعيل خدمة مدفوعة: '+t,ts:Date.now()});$('#paid-request').value='';alert('أُرسل طلب التفعيل إلى الإدارة.')}
-  catch(err){alert('تعذر إرسال طلب التفعيل.');console.error(err)}
+  if(!U)return alert('سجّل الدخول بالبريد أو Google أولاً، أو تواصل مع الإدارة عبر صفحة المساعدة.');
+  if(!db)return alert('تعذر الاتصال بخدمة الطلبات.');
+  try{await db.collection('messages').add({uid:U.uid,shop:S.shop.name,from:'shop',text:'طلب تفعيل اشتراك المزامنة السحابية المدفوع.',ts:Date.now()});alert('أُرسل طلب الاشتراك إلى الإدارة. ستتم متابعة التفعيل بعد التحقق من الدفع.');}
+  catch(err){alert('تعذر إرسال الطلب. استخدم أرقام التواصل في صفحة المساعدة.');console.error(err)}
+}
+function supportLinksHTML(){
+  let wa=String(SUPPORT.whatsapp||'').replace(/\D/g,'');if(wa.startsWith('00'))wa=wa.slice(2);
+  const raw=String(SUPPORT.telegram||'').trim();
+  const tgUrl=/^https:\/\/(t\.me|telegram\.me)\//i.test(raw)?raw:/^@[A-Za-z0-9_]{5,32}$/.test(raw)?'https://t.me/'+raw.slice(1):'';
+  return `<h3>التواصل مع الإدارة</h3><div class=card>${wa?`<a class=b href="https://wa.me/${e(wa)}" target=_blank rel=noopener>واتساب الإدارة: +${e(wa)}</a>`:''}${tgUrl?`<a class="b g" href="${e(tgUrl)}" target=_blank rel=noopener>تيليجرام الإدارة: ${e(raw)}</a>`:''}${!wa&&!tgUrl?'<p>لم تُضف الإدارة أرقام التواصل بعد؛ يمكن ضبطها من لوحة الإدارة.</p>':''}${SUPPORT_ERROR?`<p class=red>${e(SUPPORT_ERROR)}</p>`:''}</div>`;
 }
 function helpHTML(){
-  if(!au)return `<div class=card>${e(AUTH_INIT_ERROR||'جارٍ الاتصال... يلزم الإنترنت.')}</div>`;
-  if(!U)return '<div class=card><p>سجّل الدخول للوصول إلى الشروحات ومراسلة الإدارة والخدمات.</p><button class=b onclick="go(\'account\')">الانتقال إلى تسجيل الدخول</button></div>';
-  const errors=[PROFILE_ERROR,TUTORIAL_ERROR,MESSAGE_ERROR].filter(Boolean).map(x=>`<div class=card role=alert>${e(x)}</div>`).join('');
-  const tutorials=T.length?T.map(t=>`<div class=card><b>${e(t.title||'شرح')}</b>${t.img?`<img src="${e(t.img)}" style="width:100%">`:''}</div>`).join(''):TUTORIAL_ERROR?'':HELP_LOADING?'<p>جارٍ تحميل الشروحات…</p>':'<p>لا شروحات بعد</p>';
-  return `${errors}<div class=card><small>الحساب: ${e(U.email||U.phoneNumber||'Google')}</small></div><h3>شروحات الاستخدام</h3>${tutorials}<h3>مراسلة الإدارة</h3>${MESSAGE_ERROR?'':M.map(m=>`<p class="${m.from}">${e(m.text)}</p>`).join('')}<textarea id=tx rows=3 placeholder="اكتب رسالتك"></textarea><button class=b onclick="snd()">إرسال</button><h3>الخدمات المدفوعة</h3><div class=card><p>اكتب الخدمة التي ترغب بتفعيلها، وسيصل طلبك إلى الإدارة.</p><input id=paid-request placeholder="اسم الخدمة المطلوبة"><button class=b onclick="requestPaidActivation()">إرسال طلب التفعيل</button></div>`;
+  if(!au)return `<div class=card>${e(AUTH_INIT_ERROR||'جارٍ الاتصال بخدمات المساعدة.')}</div>`;
+  const tutorials=T.length?T.map(t=>`<div class=card><b>${e(t.title||'شرح')}</b>${t.img?`<img src="${e(t.img)}" style="width:100%" alt="${e(t.title||'شرح')}">`:''}</div>`).join(''):TUTORIAL_ERROR?`<div class=card role=alert>${e(TUTORIAL_ERROR)}</div>`:HELP_LOADING?'<p>جارٍ تحميل الشروحات…</p>':'<div class=card>لا شروحات بعد.</div>';
+  const messageArea=U?`${MESSAGE_ERROR?`<div class=card role=alert>${e(MESSAGE_ERROR)}</div>`:''}${M.map(m=>`<p class="${m.from}">${e(m.text)}</p>`).join('')}<textarea id=tx rows=3 placeholder="اكتب رسالتك للإدارة"></textarea><button class=b onclick="snd()">إرسال رسالة</button>`:'<div class=card>لإرسال رسالة من داخل التطبيق، سجّل الدخول. يمكنك أيضاً التواصل مباشرة عبر واتساب أو تيليجرام.</div>';
+  return `<p class=card>المساعدة والشروحات متاحة للجميع دون الحاجة إلى تسجيل الدخول.</p><h3>شروحات الاستخدام</h3>${tutorials}${supportLinksHTML()}<h3>مراسلة الإدارة</h3>${messageArea}`;
 }
 function restore(i){const f=i?.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.cust||!d.tx||!d.shop)throw new Error('bad backup');if(!confirm('سيتم استبدال البيانات الحالية ببيانات الملف. هل تريد المتابعة؟'))return;S=d;S.tx.forEach((t,n)=>{if(!t.i)t.i='o'+n});localStorage.setItem(K,JSON.stringify(S));if(U)syncPush();go('home')}catch{alert('ملف النسخة غير صالح أو لا يمكن قراءته.')}};r.readAsText(f)}
+
+window.authHTML=authHTML;window.helpHTML=helpHTML;window.cloudActionsHTML=cloudActionsHTML;window.supportLinksHTML=supportLinksHTML;
