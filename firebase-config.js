@@ -1,3 +1,8 @@
-const FB={apiKey:'',authDomain:'',projectId:'',appId:''};
-const ADMIN_EMAIL='';
-const CLD={cloud:'',preset:''};
+const firebaseConfig = {
+  apiKey: "AIzaSyDkbAOZjxo6K2KQoiDfUh8JTdzqPsMnFIU",
+  authDomain: "daftar-aldiyn.firebaseapp.com",
+  projectId: "daftar-aldiyn",
+  storageBucket: "daftar-aldiyn.firebasestorage.app",
+  messagingSenderId: "970576246895",
+  appId: "1:970576246895:web:7a620c1449a2bf68dbb59a"
+};
