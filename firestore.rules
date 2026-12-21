@@ -43,8 +43,20 @@ service cloud.firestore {
       allow read: if setting == 'public';
       allow write: if setting == 'public' && admin();
     }
+    function validMessage(data) {
+      return data.keys().hasAll(['uid', 'from', 'text', 'ts'])
+        && data.uid is string
+        && data.from in ['shop', 'admin']
+        && data.text is string
+        && data.text.size() > 0
+        && data.text.size() <= 2000
+        && data.ts is number;
+    }
     match /messages/{message} {
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null
+        && validMessage(request.resource.data)
+        && ((admin() && request.resource.data.from == 'admin')
+          || (request.resource.data.uid == request.auth.uid && request.resource.data.from == 'shop'));
       allow read: if request.auth != null
         && (resource.data.uid == request.auth.uid || admin());
       allow update, delete: if admin();
