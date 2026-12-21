@@ -61,3 +61,12 @@ header h1,.admin-header h1,.admin-section-title{min-width:0;overflow-wrap:anywhe
   .home-actions{gap:8px}
   .home-actions .b{height:72px;min-height:72px;font-size:14px}
 }
+.other-services{margin-top:18px;padding:16px}
+.other-services h2{margin:0 0 12px;font-size:17px}
+.other-services-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.other-service-link{display:flex;min-width:0;min-height:52px;align-items:center;justify-content:center;gap:8px;padding:9px 10px;border:1px solid rgba(196,75,5,.24);border-radius:14px;background:#fff8f3;color:#9e3f09;font-size:14px;font-weight:700;text-align:center;text-decoration:none;box-shadow:0 2px 8px rgba(31,40,52,.045)}
+.other-service-link:hover,.other-service-link:focus-visible{border-color:var(--c);background:#fff2e9;outline:none}
+.other-service-link:focus-visible{box-shadow:0 0 0 3px rgba(232,93,4,.18)}
+.other-service-link svg{width:21px;height:21px;flex:0 0 21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.other-service-link .service-external-icon{width:15px;height:15px;flex-basis:15px;color:var(--muted)}
+@media(max-width:380px){.other-services{padding:12px}.other-services-links{gap:7px}.other-service-link{gap:5px;padding:8px 6px;font-size:12px}.other-service-link svg{width:18px;height:18px;flex-basis:18px}.other-service-link .service-external-icon{width:13px;height:13px;flex-basis:13px}}
