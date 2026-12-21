@@ -87,3 +87,9 @@ header h1,.admin-header h1,.admin-section-title{min-width:0;overflow-wrap:anywhe
 .help-accordion>summary:focus-visible,.help-tutorial>summary:focus-visible{outline:3px solid rgba(232,93,4,.35);outline-offset:-3px;border-radius:12px}
 .help-tutorial-content{padding:10px;border-top:1px solid var(--line);background:#fbfbfc}.help-tutorial-content .help-tutorial-full{max-width:100%;max-height:65vh;margin:auto;border:0;border-radius:10px}.help-tutorial-caption{margin:8px 2px 0;color:var(--muted);font-size:12px;text-align:center}
 @media(max-width:380px){.help-toggle-label{padding:2px 6px;font-size:10px}.help-tutorial-content{padding:8px}}
+.terms-draft-note{margin:0 0 12px;padding:10px 12px;border:1px solid #f1d8c9;border-radius:12px;background:#fff8f3;color:#8b431c;font-size:12px;line-height:1.65}
+.terms-topic-list{display:grid;gap:8px}.terms-topic{min-width:0;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.terms-topic>summary{display:flex;min-height:46px;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none;font-size:14px;font-weight:700;line-height:1.5}.terms-topic>summary::-webkit-details-marker{display:none}.terms-topic>summary .help-chevron{margin-right:auto;flex:0 0 18px}
+.terms-topic[open]>summary .help-chevron{transform:rotate(180deg)}.terms-topic>summary:focus-visible{outline:3px solid rgba(232,93,4,.35);outline-offset:-3px}
+.terms-topic-body{padding:0 12px 10px;color:#4b5159;font-size:13px;line-height:1.75}.terms-topic-body p{margin:0}
+@media(max-width:380px){.terms-topic>summary{padding:8px 10px;font-size:13px}.terms-topic-body{padding:0 10px 9px}}
