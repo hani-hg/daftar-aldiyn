@@ -98,3 +98,16 @@ header h1,.admin-header h1,.admin-section-title{min-width:0;overflow-wrap:anywhe
 #app.terms-page{padding-top:16px}.terms-page-back{display:inline-flex;align-items:center;gap:7px;margin:2px 0 12px;color:#a54810;font-size:13px;font-weight:700;text-decoration:none}.terms-page-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .terms-page-header{display:flex;align-items:center;gap:12px;min-height:0;margin:0 0 14px;padding:15px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 12px rgba(20,28,40,.035)}.terms-page-icon{display:grid;width:42px;height:42px;flex:0 0 42px;place-items:center;border-radius:13px;background:var(--soft);color:var(--c)}.terms-page-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.terms-page-header h1{font-size:19px}.terms-page-header p{margin:3px 0 0;color:var(--muted);font-size:12px}.terms-page-card{padding:12px}.terms-page .terms-draft-note{margin:12px 0;font-size:12px}
 @media(max-width:380px){.help-terms-link{padding:10px 11px}.help-terms-link-action{font-size:11px}.terms-page-header{padding:12px}.terms-page-card{padding:10px}}
+
+.admin-shop-card{display:block;padding:0;overflow:hidden}
+.admin-shop-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:14px 16px;cursor:pointer;list-style:none}
+.admin-shop-summary::-webkit-details-marker{display:none}
+.admin-shop-summary:focus-visible{outline:3px solid rgba(232,93,4,.35);outline-offset:-3px}
+.admin-shop-chevron{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s}
+.admin-shop-card[open] .admin-shop-chevron{transform:rotate(180deg)}
+.admin-shop-details{display:grid;gap:0;padding:0 16px 14px;border-top:1px solid var(--line)}
+.admin-shop-field{display:grid;grid-template-columns:minmax(115px,.8fr) minmax(0,1.2fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.admin-shop-field span{color:var(--muted);font-size:13px}
+.admin-shop-field b{min-width:0;overflow-wrap:anywhere;font-size:14px}
+.admin-shop-details>.admin-meta{margin-top:10px}
+@media(max-width:420px){.admin-shop-field{grid-template-columns:1fr;gap:2px}}
