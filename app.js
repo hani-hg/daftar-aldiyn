@@ -21,12 +21,21 @@ function customerRows(){const q=customerSearch.trim().toLowerCase().replace(/[٠
 function drawCustomers(){const el=$('#customer-list');if(el)el.innerHTML=customerRows()}
 function filterCustomers(f){customerFilter=f;drawCustomers();document.querySelectorAll('.cust-filter').forEach(b=>b.classList.toggle('selected',b.dataset.filter===f))}
 let SI;
+function evaluateCalculatorExpression(expression){
+  const source=String(expression).replace(/÷/g,'/').replace(/×/g,'*').replace(/[−–]/g,'-').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/,/g,'.');
+  let i=0;
+  const skip=()=>{while(/\s/.test(source[i]||''))i++};
+  const factor=()=>{skip();let sign=1;while(source[i]==='+'||source[i]==='-'){if(source[i++]==='-')sign=-sign;skip()}let start=i,digits=0,dots=0;while(i<source.length&&(/[0-9.]/.test(source[i]))){if(source[i]==='.')dots++;else digits++;if(dots>1)throw new Error('invalid number');i++}if(!digits)throw new Error('number required');const n=Number(source.slice(start,i))*sign;if(!Number.isFinite(n))throw new Error('invalid number');return n};
+  const term=()=>{let value=factor();while(true){skip();const op=source[i];if(op!=='*'&&op!=='/')break;i++;const next=factor();if(op==='/'&&next===0)throw new Error('division by zero');value=op==='*'?value*next:value/next;if(!Number.isFinite(value))throw new Error('result is not finite')}return value};
+  const sum=()=>{let value=term();while(true){skip();const op=source[i];if(op!=='+'&&op!=='-')break;i++;const next=term();value=op==='+'?value+next:value-next;if(!Number.isFinite(value))throw new Error('result is not finite')}return value};
+  const result=sum();skip();if(i!==source.length)throw new Error('unexpected input');return result;
+}
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),fm=el=>{const v=String(el.value).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');el.value=v?(+v).toLocaleString('en-US'):''},
 dd=n=>{const f=$('#fv'),d=new Date();f.hidden=false;if(n=='m')d.setMonth(d.getMonth()+1);else if(n)d.setDate(d.getDate()+n);else{f.focus();f.showPicker&&f.showPicker();return}f.value=ymd(d)},
 tag=(x,b)=>{TG=TG==x?'':x;document.querySelectorAll('#tg .b').forEach(y=>y.classList.toggle('tg-on',y.textContent==TG))},
-kv=()=>{try{const x=CE.replace(/÷/g,'/').replace(/×/g,'*').replace(/−/g,'-');return /^[\d.+\-*/]+$/.test(x)?Function('return '+x)():0}catch{return 0}},
-kk=k=>{k=='C'?CE='':k=='='?CE=String(Math.round(kv()*100)/100):CE+=k;$('#kd').textContent=CE||'0'},
-kok=id=>{const v=Math.round(kv());if(v>0){$('#'+id).value=v.toLocaleString('en-US');$('#fc')&&ui()}$('#k').hidden=true},
+kv=()=>{try{return evaluateCalculatorExpression(CE)}catch{return NaN}},
+kk=k=>{if(k==='C')CE='';else if(k==='='){const value=kv();if(!Number.isFinite(value)){$('#kd').textContent='تحقق من العملية';return}CE=String(Math.round(value*100)/100)}else CE+=k;$('#kd').textContent=CE||'0'},
+kok=id=>{const value=kv();if(!Number.isFinite(value))return alert('أدخل عملية حسابية صحيحة قبل إدخال المبلغ.');const v=Math.round(value);if(v<=0)return alert('يجب أن يكون الناتج أكبر من صفر.');$('#'+id).value=v.toLocaleString('en-US');$('#fc')&&ui();$('#k').hidden=true},
 calc=id=>{CE='';$('#k').innerHTML=`<div class=box><div class=tot><b id=kd>0</b></div><div class=kg>${['7','8','9','÷','4','5','6','×','1','2','3','−','0','.','C','+'].map(k=>`<button class="b g" onclick="kk('${k}')">${k}</button>`).join('')}</div><button class="b g" onclick="kk('=')">يساوي</button><button class=b onclick="kok('${id}')">إدخال المبلغ</button><button class="b g" onclick="$('#k').hidden=true">إلغاء</button></div>`;$('#k').hidden=false},
 sl=()=>{clearInterval(SI);const s=$('#sl');if(!s||s.children.length<2)return;SI=setInterval(()=>{const w=s.clientWidth,i=(Math.round(s.scrollLeft/w)+1)%s.children.length;s.scrollTo({left:i*w,behavior:'smooth'})},4000)},
 std=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone,
