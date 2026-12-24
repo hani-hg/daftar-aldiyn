@@ -111,3 +111,19 @@ header h1,.admin-header h1,.admin-section-title{min-width:0;overflow-wrap:anywhe
 .admin-shop-field b{min-width:0;overflow-wrap:anywhere;font-size:14px}
 .admin-shop-details>.admin-meta{margin-top:10px}
 @media(max-width:420px){.admin-shop-field{grid-template-columns:1fr;gap:2px}}
+
+#k{background:rgba(0,0,0,.82)}
+.calc-box{width:min(100%,440px);max-height:92vh;overflow:auto;padding:14px;background:#050505;border:1px solid #343434;border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.55);color:#fff}
+.calc-display{display:flex;min-height:96px;align-items:flex-end;justify-content:flex-end;margin:0;padding:8px 10px 14px;color:#fff;font-size:clamp(40px,12vw,60px);font-weight:500;line-height:1.15;text-align:right;direction:ltr;overflow-wrap:anywhere}
+.calc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0}
+.calc-key{display:flex;min-width:0;min-height:58px;align-items:center;justify-content:center;padding:8px;border:0;border-radius:12px;color:#fff;font:600 24px/1 'Cairo',system-ui,sans-serif;transition:background .15s,transform .12s}
+.calc-key:active,.calc-equals:active,.calc-insert:active,.calc-cancel:active{transform:scale(.97)}
+.calc-key:focus-visible,.calc-equals:focus-visible,.calc-insert:focus-visible,.calc-cancel:focus-visible{outline:3px solid rgba(255,255,255,.75);outline-offset:2px}
+.calc-number{background:#333}
+.calc-number:hover{background:#454545}
+.calc-op,.calc-equals,.calc-insert{background:#f89b2f;color:#fff}
+.calc-op:hover,.calc-equals:hover,.calc-insert:hover{background:#ffad49}
+.calc-equals,.calc-insert,.calc-cancel{display:flex;width:100%;min-height:48px;align-items:center;justify-content:center;margin:8px 0 0;padding:10px 14px;border:0;border-radius:12px;font:700 16px/1.4 'Cairo',system-ui,sans-serif}
+.calc-cancel{background:#292929;color:#fff;border:1px solid #454545}
+.calc-cancel:hover{background:#3a3a3a}
+@media(max-width:380px){.calc-box{padding:11px}.calc-display{min-height:82px;font-size:42px}.calc-grid{gap:6px}.calc-key{min-height:54px;font-size:22px}}
