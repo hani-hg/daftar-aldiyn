@@ -54,9 +54,11 @@ async function handleAuthState(user){
   try{
     const ref=db.collection('shops').doc(user.uid);let snap=await ref.get();let p=snap.exists?snap.data():{};
     if(!p.trialStartedAt){
-      await ref.set({trialStartedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      await ref.set({trialStartedAt:firebase.firestore.FieldValue.serverTimestamp(),...(user.email?{email:user.email}:{})},{merge:true});
       snap=await ref.get();p=snap.exists?snap.data():{};
     }
+    const trialStart=timestampMillis(p.trialStartedAt),paidUntil=timestampMillis(p.subscriptionUntil);
+    if(user.email&&p.email!==user.email&&((trialStart&&Date.now()<trialStart+YEAR_MS)||paidUntil>Date.now())){await ref.set({email:user.email},{merge:true});p.email=user.email}
     TRIAL_STARTED_AT=timestampMillis(p.trialStartedAt);SUBSCRIPTION_UNTIL=timestampMillis(p.subscriptionUntil);scheduleSyncRefresh();
     PROFILE_INITIAL={name:p.name||(S.shop.name==='دفتر الديون'?'':S.shop.name)||'',address:p.address||S.shop.address||'',phone:p.phone||user.phoneNumber||S.shop.phone||''};
     if(!p.name||!p.address||!p.phone){PROFILE_EDIT=true;V='account';render();return}
@@ -81,7 +83,7 @@ function listen(uid=U?.uid){
 function syncPush(){
   if(!U||!db||!navigator.onLine||!hasCloudAccess())return;
   clearTimeout(tm);
-  tm=setTimeout(()=>{if(!hasCloudAccess())return;db.collection('shops').doc(U.uid).set({name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||'',data:JSON.stringify(S),ts:Date.now()},{merge:true}).catch(err=>console.error('تعذر حفظ النسخة السحابية:',err))},1200);
+  tm=setTimeout(()=>{if(!hasCloudAccess())return;db.collection('shops').doc(U.uid).set({name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||'',email:U.email||'',data:JSON.stringify(S),ts:Date.now()},{merge:true}).catch(err=>console.error('تعذر حفظ النسخة السحابية:',err))},1200);
 }
 window.syncPush=syncPush;
 addEventListener('online',()=>syncPush());
@@ -170,7 +172,7 @@ async function saveProfile(){
   const name=$('#shop-name').value.trim(),address=$('#shop-address').value.trim(),phone=$('#shop-phone').value.trim();
   if(!name||!address||!phone){alert('أكمل اسم البقالة والعنوان ورقم الهاتف.');return}
   S.shop={...S.shop,name,address,phone};localStorage.setItem(K,JSON.stringify(S));PROFILE_EDIT=false;PROFILE_INITIAL={name,address,phone};
-  try{await db.collection('shops').doc(U.uid).set({name,address,phone,ts:Date.now()},{merge:true});listen();V='home';render();if(hasCloudAccess())syncPush()}
+  try{await db.collection('shops').doc(U.uid).set({name,address,phone,email:U.email||'',ts:Date.now()},{merge:true});listen();V='home';render();if(hasCloudAccess())syncPush()}
   catch(err){PROFILE_EDIT=true;render();alert('تعذر حفظ بيانات المحل في Firebase. تحقق من قواعد Firestore والاتصال.');console.error(err)}
 }
 function downloadBackupFile(){return new File([JSON.stringify(S,null,2)],'daftar-'+new Date().toISOString().slice(0,10)+'.json',{type:'application/json'})}
@@ -183,7 +185,7 @@ async function shareBackup(target){
 async function cloudBackup(){
   if(!U||!db)return alert('سجّل الدخول بالبريد أو Google لتفعيل المزامنة السحابية.');
   if(!hasCloudAccess())return alert('المزامنة السحابية غير متاحة حالياً؛ يمكنك متابعة الاستخدام محلياً والاحتفاظ بنسخك الاحتياطية المحلية.');
-  try{await db.collection('shops').doc(U.uid).set({name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||'',data:JSON.stringify(S),ts:Date.now()},{merge:true});alert('تم حفظ النسخة الاحتياطية في Firebase.')}
+  try{await db.collection('shops').doc(U.uid).set({name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||'',email:U.email||'',data:JSON.stringify(S),ts:Date.now()},{merge:true});alert('تم حفظ النسخة الاحتياطية في Firebase.')}
   catch(err){alert('تعذر حفظ النسخة السحابية. تحقق من الاتصال وقواعد Firestore.');console.error(err)}
 }
 async function pull(){

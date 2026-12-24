@@ -29,6 +29,8 @@
 
       <section class="admin-section" aria-labelledby="shops-title">
         <h2 class="admin-section-title" id="shops-title"><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18l-1.5-6h-15zM5 10v10h14V10M9 20v-6h6v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg></span>المحلات والاشتراكات</h2>
+        <label for="shop-search">ابحث عن محل بالاسم أو الهاتف أو البريد الإلكتروني</label>
+        <input id="shop-search" type="search" autocomplete="off" placeholder="اسم المحل أو رقم الهاتف أو البريد" oninput="searchShops(this.value)">
         <div id="sh" class="admin-list"></div>
         <h3>بيانات التواصل العامة</h3>
         <div class="card admin-card">
