@@ -11,3 +11,6 @@ const cloudinaryConfig = {
   cloudName: "dzjy5tubx",
   uploadPreset: "daftar_unsigned"
 };
+
+// Set to true to restore paid subscription activation and request controls.
+const APP_FEATURES = { paidSubscriptions: false };

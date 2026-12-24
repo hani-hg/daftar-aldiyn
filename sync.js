@@ -45,7 +45,7 @@ function refreshSyncStatus(){const now=Date.now();SYNC_STATUS=SUBSCRIPTION_UNTIL
 function scheduleSyncRefresh(){clearTimeout(SYNC_REFRESH_TIMER);refreshSyncStatus();const end=SYNC_STATUS==='paid'?SUBSCRIPTION_UNTIL:SYNC_STATUS==='trial'?TRIAL_STARTED_AT+YEAR_MS:0,delay=end-Date.now();if(delay>0)SYNC_REFRESH_TIMER=setTimeout(()=>{refreshSyncStatus();if(V==='account'||V==='shop')render();scheduleSyncRefresh()},Math.min(delay+50,2147483000))}
 function hasCloudAccess(){refreshSyncStatus();return SYNC_STATUS==='paid'||SYNC_STATUS==='trial'}
 window.hasCloudAccess=hasCloudAccess;
-function syncAccessLabel(){refreshSyncStatus();if(SYNC_STATUS==='trial')return `مزامنة سحابية مجانية حتى ${new Date(TRIAL_STARTED_AT+YEAR_MS).toLocaleDateString('ar')}`;if(SYNC_STATUS==='paid')return `الاشتراك المدفوع فعال حتى ${new Date(SUBSCRIPTION_UNTIL).toLocaleDateString('ar')}`;if(SYNC_STATUS==='expired')return 'انتهت السنة المجانية؛ بياناتك وميزات التطبيق المحلية تبقى متاحة.';return 'المزامنة السحابية غير متاحة حالياً؛ يمكنك متابعة الاستخدام محلياً.'}
+function syncAccessLabel(){refreshSyncStatus();if(SYNC_STATUS==='trial')return `مزامنة سحابية مجانية حتى ${new Date(TRIAL_STARTED_AT+YEAR_MS).toLocaleDateString('ar')}`;if(SYNC_STATUS==='paid')return `الاشتراك المدفوع فعال حتى ${new Date(SUBSCRIPTION_UNTIL).toLocaleDateString('ar')}`;if(SYNC_STATUS==='expired')return APP_FEATURES.paidSubscriptions?'انتهت السنة المجانية؛ بياناتك وميزات التطبيق المحلية تبقى متاحة.':'انتهت السنة المجانية؛ الاشتراكات المدفوعة متوقفة مؤقتاً، ويمكنك متابعة الاستخدام المحلي.';return 'المزامنة السحابية غير متاحة حالياً؛ يمكنك متابعة الاستخدام محلياً.'}
 async function handleAuthState(user){
   U=user;PROFILE_ERROR='';MESSAGE_ERROR='';
   if(!user){stopUserListeners();M=[];TRIAL_STARTED_AT=0;SUBSCRIPTION_UNTIL=0;SYNC_STATUS='local';clearTimeout(SYNC_REFRESH_TIMER);PROFILE_EDIT=false;if(V==='help'||V==='account')render();return}
@@ -162,7 +162,7 @@ function authHTML(){
 }
 function cloudActionsHTML(){
   if(!U)return '<div class=card>هذه النسخة محلية. سجّل الدخول بالبريد أو Google للحصول على سنة مجانية من المزامنة؛ النسخ الاحتياطية المحلية تعمل دائماً.</div>';
-  if(!hasCloudAccess())return `<div class=card>${e(syncAccessLabel())}<button class=b onclick="requestPaidActivation()">تفعيل الاشتراك المدفوع</button></div>`;
+  if(!hasCloudAccess())return `<div class=card>${e(syncAccessLabel())}${APP_FEATURES.paidSubscriptions?'<button class=b onclick="requestPaidActivation()">تفعيل الاشتراك المدفوع</button>':'<p class=admin-meta>إمكانية الاشتراك المدفوع متوقفة مؤقتاً.</p>'}</div>`;
   return `<div class=card><p>${e(syncAccessLabel())}</p><button class="b g" onclick="cloudBackup()">حفظ نسخة في Firebase</button><button class="b g" onclick="pull()">استرجاع من Firebase</button></div>`;
 }
 async function saveProfile(){
@@ -182,12 +182,12 @@ async function shareBackup(target){
 }
 async function cloudBackup(){
   if(!U||!db)return alert('سجّل الدخول بالبريد أو Google لتفعيل المزامنة السحابية.');
-  if(!hasCloudAccess())return alert('انتهت السنة المجانية. يمكنك متابعة كل الميزات محلياً أو طلب تفعيل الاشتراك.');
+  if(!hasCloudAccess())return alert('المزامنة السحابية غير متاحة حالياً؛ يمكنك متابعة الاستخدام محلياً والاحتفاظ بنسخك الاحتياطية المحلية.');
   try{await db.collection('shops').doc(U.uid).set({name:S.shop.name,address:S.shop.address||'',phone:S.shop.phone||'',data:JSON.stringify(S),ts:Date.now()},{merge:true});alert('تم حفظ النسخة الاحتياطية في Firebase.')}
   catch(err){alert('تعذر حفظ النسخة السحابية. تحقق من الاتصال وقواعد Firestore.');console.error(err)}
 }
 async function pull(){
-  if(!U||!db)return alert('سجّل الدخول أولاً.');if(!hasCloudAccess())return alert('المزامنة السحابية منتهية؛ يمكنك متابعة الاستخدام المحلي أو طلب تفعيل الاشتراك.');
+  if(!U||!db)return alert('سجّل الدخول أولاً.');if(!hasCloudAccess())return alert('المزامنة السحابية غير متاحة حالياً؛ يمكنك متابعة الاستخدام المحلي والاحتفاظ بنسخك الاحتياطية المحلية.');
   try{const snap=await db.collection('shops').doc(U.uid).get();if(!snap.exists||!snap.data().data)return alert('لا توجد نسخة سحابية لهذا الحساب.');
     if(!confirm('سيتم استبدال البيانات الحالية على هذا الجهاز بنسخة Firebase. هل تريد المتابعة؟'))return;
     const d=JSON.parse(snap.data().data);if(!d.cust||!d.tx)throw new Error('نسخة غير صالحة');S=d;
@@ -197,6 +197,7 @@ async function pull(){
 }
 async function snd(){const input=$('#tx'),t=(input?.value??MESSAGE_DRAFT).trim();if(!U)return alert('سجّل الدخول أولاً لإرسال رسالة إلى الإدارة.');if(!db)return alert('تعذر الاتصال بخدمة الرسائل حالياً.');if(!t)return alert('اكتب رسالتك أولاً.');if(t.length>2000)return alert('الحد الأقصى للرسالة 2000 حرف.');if(MESSAGE_SENDING)return;MESSAGE_DRAFT=t;MESSAGE_ERROR='';MESSAGE_STATUS='';MESSAGE_SENDING=true;if(V==='help')render();try{await db.collection('messages').add({uid:U.uid,shop:S.shop.name||'محل',from:'shop',text:t,ts:Date.now()});MESSAGE_DRAFT='';MESSAGE_STATUS='تم إرسال رسالتك إلى الإدارة بنجاح.';MESSAGE_SENDING=false;if(V==='help')render()}catch(err){MESSAGE_ERROR=firestoreMessage(err);MESSAGE_SENDING=false;console.error('Shop message send failed:',err);if(V==='help')render()}}
 async function requestPaidActivation(){
+  if(!APP_FEATURES.paidSubscriptions)return alert('تفعيل الاشتراك المدفوع متوقف مؤقتاً.');
   if(!U)return alert('سجّل الدخول بالبريد أو Google أولاً، أو تواصل مع الإدارة عبر صفحة المساعدة.');
   if(!db)return alert('تعذر الاتصال بخدمة الطلبات.');
   try{await db.collection('messages').add({uid:U.uid,shop:S.shop.name,from:'shop',text:'طلب تفعيل اشتراك المزامنة السحابية المدفوع.',ts:Date.now()});alert('أُرسل طلب الاشتراك إلى الإدارة. ستتم متابعة التفعيل بعد التحقق من الدفع.');}
