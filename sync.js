@@ -192,7 +192,7 @@ async function pull(){
   if(!U||!db)return alert('سجّل الدخول أولاً.');if(!hasCloudAccess())return alert('المزامنة السحابية غير متاحة حالياً؛ يمكنك متابعة الاستخدام المحلي والاحتفاظ بنسخك الاحتياطية المحلية.');
   try{const snap=await db.collection('shops').doc(U.uid).get();if(!snap.exists||!snap.data().data)return alert('لا توجد نسخة سحابية لهذا الحساب.');
     if(!confirm('سيتم استبدال البيانات الحالية على هذا الجهاز بنسخة Firebase. هل تريد المتابعة؟'))return;
-    const d=JSON.parse(snap.data().data);if(!d.cust||!d.tx)throw new Error('نسخة غير صالحة');S=d;
+    const d=JSON.parse(snap.data().data);if(!d.cust||!d.tx)throw new Error('نسخة غير صالحة');S=d;normalizeData();
     S.shop={...S.shop,name:snap.data().name||S.shop.name,address:snap.data().address||S.shop.address||'',phone:snap.data().phone||S.shop.phone||''};
     S.tx.forEach((t,i)=>{if(!t.i)t.i='o'+i});localStorage.setItem(K,JSON.stringify(S));render();
   }catch(err){alert('تعذر استرجاع النسخة السحابية.');console.error(err)}
@@ -227,6 +227,6 @@ function helpHTML(){
   const terms=`<section class="help-terms-link-card" aria-label="شروط الاستخدام"><a class=help-terms-link href="terms.html"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M5 3h14a2 2 0 0 1 2 2v16H7a4 4 0 0 0-2 0zM5 3v16M9 7h7M9 11h6"/></svg><span>شروط الاستخدام</span><span class=help-terms-link-action>اقرأ الشروط</span><svg class=help-chevron viewBox="0 0 24 24" aria-hidden=true><path d="m9 6 6 6-6 6"/></svg></a></section>`;
   return `<div class=help-page><p class="help-intro">الشروحات وطرق التواصل مع الإدارة في مكان واحد.</p>${terms}${messageArea}${supportLinksHTML()}<section class="card help-card help-tutorials-card" aria-labelledby=help-tutorials-title><h2 class=help-card-title id=help-tutorials-title><svg viewBox="0 0 24 24" aria-hidden=true><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22zM4 5.5v14A2.5 2.5 0 0 1 6.5 17H20"/><path d="M8 7h8M8 11h6"/></svg>شروحات الاستخدام</h2><p class=help-muted>تظهر هنا الشروحات المصوّرة المضافة من لوحة التحكم فقط. اضغط على عنوان الشرح لعرض صورته.</p><div class=help-tutorial-list>${tutorials}</div></section></div>`;
 }
-function restore(i){const f=i?.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.cust||!d.tx||!d.shop)throw new Error('bad backup');if(!confirm('سيتم استبدال البيانات الحالية ببيانات الملف. هل تريد المتابعة؟'))return;S=d;S.tx.forEach((t,n)=>{if(!t.i)t.i='o'+n});localStorage.setItem(K,JSON.stringify(S));if(U)syncPush();go('home')}catch{alert('ملف النسخة غير صالح أو لا يمكن قراءته.')}};r.readAsText(f)}
+function restore(i){const f=i?.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.cust||!d.tx||!d.shop)throw new Error('bad backup');if(!confirm('سيتم استبدال البيانات الحالية ببيانات الملف. هل تريد المتابعة؟'))return;S=d;normalizeData();localStorage.setItem(K,JSON.stringify(S));if(U)syncPush();go('home')}catch{alert('ملف النسخة غير صالح أو لا يمكن قراءته.')}};r.readAsText(f)}
 
 window.authHTML=authHTML;window.helpHTML=helpHTML;window.cloudActionsHTML=cloudActionsHTML;window.supportLinksHTML=supportLinksHTML;
