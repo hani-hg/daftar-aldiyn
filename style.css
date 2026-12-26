@@ -174,3 +174,5 @@ header h1,.admin-header h1,.admin-section-title{min-width:0;overflow-wrap:anywhe
 .theme-setting>div{display:grid;gap:2px;min-width:0}
 .theme-setting small{color:var(--muted);font-size:12px}
 .theme-setting .b{flex:0 0 auto;margin:0}
+
+.currency-balances{display:grid;gap:2px;min-width:125px;text-align:end}.currency-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;text-align:center}.currency-totals>span{display:grid;gap:4px;color:var(--muted);font-size:13px}.currency-totals b{margin:0;color:var(--c);font-size:22px;line-height:1.35}.currency-totals .red,.currency-totals .grn{color:inherit}@media(max-width:380px){.currency-totals{grid-template-columns:minmax(0,1fr);gap:8px}.currency-balances{min-width:110px}}
